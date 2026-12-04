@@ -41,6 +41,9 @@ button{font-family:inherit}
 .stamp b{font-weight:500;color:var(--ink)}
 h1{margin:6px 0 8px;font-family:var(--disp);font-weight:700;font-size:34px;letter-spacing:.08em;line-height:1.15}
 .lead{margin:0;font-size:13px;color:var(--ink2);line-height:1.8}
+.total{margin:14px 0 0;padding-top:10px;border-top:1px solid var(--jute);font-size:14px;color:var(--ink2)}
+.total b{font-size:18px;font-weight:700;color:var(--ink);margin:0 2px}
+.total[hidden]{display:none}
 
 /* ---------- roast legend ---------- */
 .legend{margin:14px 0 0;border:1px solid var(--jute2);border-radius:6px;background:var(--card)}
@@ -199,6 +202,7 @@ body.admin-mode .legend,body.admin-mode #list,body.admin-mode .foot,body.admin-m
     <p class="stamp"><span>Green bean stock</span><b id="updated"></b></p>
     <h1>焙煎注文票</h1>
     <p class="lead">銘柄ごとに焙煎度（1〜8）を選んでから、250g／500gの数量を＋で入れます。同じ銘柄で焙煎度を変えて複数注文もできます。価格は生豆250gあたり、焙煎代込み。500gは250g価格×2−200円。最後に「注文内容を作成」を押すと、LINEに貼って送れる注文文ができます。在庫（生豆の残量）が表示されている銘柄は、残量を超えては注文できません。</p>
+    <p class="total" id="total" hidden></p>
   </header>
 
   <section class="admin" id="admin" hidden>
@@ -617,6 +621,19 @@ function applyStock(){       // 売り切れ・入荷前の銘柄はカートか
 }
 function stamp(){
   $("updated").textContent = STOCK && fmtStamp(STOCK.updated) ? "在庫 " + fmtStamp(STOCK.updated) : UPDATED;
+  if(!ADMIN) showTotal(stockOf);
+}
+function showTotal(get){            // ページに載っている銘柄の在庫を合計（入荷前の銘柄は除く）
+  let g = 0, n = 0;
+  visibleGroups().forEach(gr => gr.items.forEach(it => {
+    const k = keyOf(gr.country, it.name);
+    if(SOON[k]) return;
+    const v = get(k);
+    if(typeof v === "number" && v > 0){ g += v; n++; }
+  }));
+  const el = $("total");
+  el.hidden = !n;
+  el.innerHTML = n ? `在庫合計<b>${g.toLocaleString("ja-JP")}g</b>（約${(g / 1000).toFixed(1)}kg・${n}銘柄）` : "";
 }
 
 function load(){                    // 端末内に選択内容を保持（LINEとの行き来で消えないように）
@@ -963,6 +980,7 @@ function admRefresh(){
     row.classList.toggle("changed", changed);
     row.querySelector(".was").textContent = changed ? "保存済み " + (was === null ? "未入力" : was.toLocaleString("ja-JP") + "g") : "";
   });
+  showTotal(k => adm.draft[k] ?? null);
   const n = admChanges().length;
   $("admCount").textContent = n ? n + "件 変更" + (adm.canWrite ? "" : "（保存不可）") : "変更なし";
   $("admSave").disabled = !n || !adm.canWrite || adm.busy;
